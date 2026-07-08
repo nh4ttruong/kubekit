@@ -2,7 +2,7 @@
 
 _kc() {
     local -a commands
-    commands=($(kubectl config get-contexts | sed 1d | awk '{print $2}'))
+    commands=($(kubectl config get-contexts -o name))
 
     _arguments \
         '(-l --list)'{-l,--list}'[List all available contexts]' \

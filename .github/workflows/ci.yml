@@ -36,11 +36,15 @@ jobs:
 
       - name: Bash syntax check
         run: |
-          bash -n bin/install.sh bin/kc.sh bin/kn.sh completion/_bash_kc completion/_bash_kn tests/kubekit_smoke.sh
+          for file in bin/install.sh bin/kc.sh bin/kn.sh completion/_bash_kc completion/_bash_kn tests/kubekit_smoke.sh; do
+            bash -n "$file"
+          done
 
       - name: Zsh completion syntax check
         run: |
-          zsh -n completion/_zsh_kc completion/_zsh_kn
+          for file in completion/_zsh_kc completion/_zsh_kn; do
+            zsh -n "$file"
+          done
 
       - name: Run KubeKit smoke tests
         run: |
