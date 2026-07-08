@@ -104,7 +104,7 @@ extract_json_tag_name() {
 
     raw=$(curl -fsSL "$url")
     if command -v jq >/dev/null 2>&1; then
-        echo "$raw" | jq -r '.tag_name // empty'
+        printf '%s\n' "$raw" | jq -r '.tag_name // empty'
     else
         echo "$raw" | grep -m1 '"tag_name":' | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/'
     fi
