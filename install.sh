@@ -24,7 +24,11 @@ append_if_missing() {
 
     touch "$file"
     if ! grep -Fqx "$line" "$file"; then
-        echo "$line" >> "$file"
+        printf '%s\n' "$line" >> "$file"
+    fi
+
+    if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        chown "$SUDO_USER" "$file" 2>/dev/null || true
     fi
 }
 
@@ -98,6 +102,111 @@ install_binary() {
     $SUDO install -m 0755 "$binary_path" "/usr/local/bin/$binary_name"
 }
 
+lookup_user_field() {
+    local user="$1"
+    local field="$2"
+    local value=""
+
+    if [ -z "$user" ]; then
+        return 1
+    fi
+
+    if command -v getent >/dev/null 2>&1; then
+        value=$(getent passwd "$user" | awk -F: -v field="$field" '{print $field}')
+    elif command -v dscl >/dev/null 2>&1; then
+        case "$field" in
+            6)
+                value=$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')
+                ;;
+            7)
+                value=$(dscl . -read "/Users/$user" UserShell 2>/dev/null | awk '{print $2}')
+                ;;
+        esac
+    fi
+
+    if [ -n "$value" ]; then
+        printf '%s\n' "$value"
+        return 0
+    fi
+
+    return 1
+}
+
+resolve_target_home() {
+    local home_dir=""
+
+    if [ -n "${KUBEKIT_HOME:-}" ]; then
+        printf '%s\n' "$KUBEKIT_HOME"
+        return
+    fi
+
+    if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        home_dir=$(lookup_user_field "$SUDO_USER" 6 || true)
+    fi
+
+    if [ -z "$home_dir" ]; then
+        home_dir="$HOME"
+    fi
+
+    printf '%s\n' "$home_dir"
+}
+
+resolve_target_shell() {
+    local shell_path=""
+
+    if [ -n "${KUBEKIT_SHELL:-}" ]; then
+        printf '%s\n' "$KUBEKIT_SHELL"
+        return
+    fi
+
+    if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+        shell_path=$(lookup_user_field "$SUDO_USER" 7 || true)
+    fi
+
+    if [ -z "$shell_path" ] && { [[ "${SHELL:-}" == *"zsh"* ]] || [[ "${SHELL:-}" == *"bash"* ]]; }; then
+        shell_path="$SHELL"
+    fi
+
+    if [ -z "$shell_path" ]; then
+        shell_path="${SHELL:-}"
+    fi
+
+    printf '%s\n' "$shell_path"
+}
+
+detect_shell_type() {
+    local shell_path="$1"
+
+    case "$shell_path" in
+        *zsh*)
+            echo "zsh"
+            ;;
+        *bash*)
+            echo "bash"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+shell_rc_path() {
+    local shell_type="$1"
+    local home_dir="$2"
+
+    case "$shell_type" in
+        zsh)
+            printf '%s\n' "${home_dir}/.zshrc"
+            ;;
+        bash)
+            printf '%s\n' "${home_dir}/.bashrc"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
 extract_json_tag_name() {
     local url="$1"
     local raw
@@ -106,7 +215,7 @@ extract_json_tag_name() {
     if command -v jq >/dev/null 2>&1; then
         printf '%s\n' "$raw" | jq -r '.tag_name // empty'
     else
-        echo "$raw" | grep -m1 '"tag_name":' | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/'
+        printf '%s\n' "$raw" | grep -m1 '"tag_name":' | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/'
     fi
 }
 
@@ -252,20 +361,23 @@ configure_kubectl_short_alias_completion() {
 }
 
 enable_cli_autocompletion() {
-    local shell_rc shell_type install_k_short_alias="${1:-true}"
+    local shell_path shell_rc shell_type target_home install_k_short_alias="${1:-true}"
 
-    if [[ "$SHELL" == *"zsh"* ]]; then
-        shell_type="zsh"
-        shell_rc="$HOME/.zshrc"
+    shell_path=$(resolve_target_shell)
+    target_home=$(resolve_target_home)
+
+    if ! shell_type=$(detect_shell_type "$shell_path"); then
+        error "Unsupported shell (${shell_path:-unknown}). Please configure autocompletion manually."
+        return
+    fi
+
+    shell_rc=$(shell_rc_path "$shell_type" "$target_home")
+
+    if [ "$shell_type" = "zsh" ]; then
         append_if_missing "autoload -Uz compinit" "$shell_rc"
         append_if_missing "compinit" "$shell_rc"
-    elif [[ "$SHELL" == *"bash"* ]]; then
-        shell_type="bash"
-        shell_rc="$HOME/.bashrc"
+    elif [ "$shell_type" = "bash" ]; then
         install_bash_completion
-    else
-        error "Unsupported shell. Please configure autocompletion manually."
-        return
     fi
 
     info "Configuring kubectl, helm and kustomize autocompletion for ${shell_type}..."
@@ -301,10 +413,19 @@ install_kc_kn() {
 }
 
 enable_kc_kn_autocompletion() {
-    local shell_rc script_dir
+    local shell_path shell_rc shell_type script_dir target_home
     script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
+    shell_path=$(resolve_target_shell)
+    target_home=$(resolve_target_home)
 
-    if [[ "$SHELL" == *"bash"* ]]; then
+    if ! shell_type=$(detect_shell_type "$shell_path"); then
+        error "Unsupported shell (${shell_path:-unknown}). Please configure autocompletion manually."
+        return
+    fi
+
+    shell_rc=$(shell_rc_path "$shell_type" "$target_home")
+
+    if [ "$shell_type" = "bash" ]; then
         info "Configuring kc & kn autocompletion for bash..."
         if [ -f "${script_dir}/completion/_bash_kn" ] && [ -f "${script_dir}/completion/_bash_kc" ]; then
             $SUDO cp -f "${script_dir}/completion/_bash_kn" /etc/bash_completion.d/_kn
@@ -314,10 +435,9 @@ enable_kc_kn_autocompletion() {
             $SUDO curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/completion/_bash_kc -o /etc/bash_completion.d/_kc
         fi
 
-        shell_rc="$HOME/.bashrc"
         append_if_missing "source /etc/bash_completion" "$shell_rc"
         info "Reload your shell config to use completion: source ${shell_rc}"
-    elif [[ "$SHELL" == *"zsh"* ]]; then
+    elif [ "$shell_type" = "zsh" ]; then
         info "Configuring kc & kn autocompletion for zsh..."
         $SUDO mkdir -p /usr/local/share/zsh/site-functions
 
@@ -329,11 +449,8 @@ enable_kc_kn_autocompletion() {
             $SUDO curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/completion/_zsh_kc -o /usr/local/share/zsh/site-functions/_kc
         fi
 
-        shell_rc="$HOME/.zshrc"
         append_if_missing 'fpath=($fpath /usr/local/share/zsh/site-functions)' "$shell_rc"
         info "Reload your shell config to use completion: source ${shell_rc}"
-    else
-        error "Unsupported shell. Please configure autocompletion manually."
     fi
 }
 
@@ -418,6 +535,10 @@ Options:
       --no-helm    Skip helm installation
       --no-kustomize Skip kustomize installation
   -h, --help       Show this help message
+
+Environment:
+  KUBEKIT_SHELL    Override detected shell path, for example /bin/zsh
+  KUBEKIT_HOME     Override target home directory for shell rc updates
 USAGE
 }
 

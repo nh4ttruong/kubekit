@@ -24,31 +24,35 @@ For more information on KubeKit usage, refer to run `kc -h` and `kn -h` for help
 
 ## Installation
 
-Install everything (core CLI tools + aliases `k`, `kc`, `kn`) with auto-completion for Linux:
+Install everything (core CLI tools + aliases `k`, `kc`, `kn`) with auto-completion:
 ```bash
-curl -sL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | sudo bash
+curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash
 ```
 
-For macOS, please using `zsh` instead:
-```zsh
-curl -sL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | sudo zsh
-```
+> [!NOTE]
+> Run the installer with `bash`, even on macOS where your interactive shell is usually `zsh`.
+> The script uses `sudo` internally only for the privileged file copies and configures completion for your login shell automatically.
 
 ### Options
 - Install only core CLI tools (skip aliases `k`, `kc`, `kn`):
   ```bash
-  curl -sL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | sudo bash -s -- --no-aliases
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --no-aliases
   ```
 
 - Skip specific tools when needed:
   ```bash
-  curl -sL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | sudo bash -s -- --no-kubectl
-  curl -sL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | sudo bash -s -- --no-helm --no-kustomize
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --no-kubectl
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --no-helm --no-kustomize
   ```
 
 - Update version for specific tool:
   ```bash
-  curl -sL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | sudo bash -s -- --update <tool> # kubectl, helm, kustomize
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --update <tool> # kubectl, helm, kustomize
+  ```
+
+- Override shell detection when needed:
+  ```bash
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | KUBEKIT_SHELL=/bin/zsh bash
   ```
 
 ### Manual
