@@ -404,8 +404,8 @@ install_kc_kn() {
         info "kc and kn aliases are installed."
     else
         info "Downloading kc.sh and kn.sh from repository..."
-        curl -fsSL "https://github.com/nh4ttruong/kubekit/raw/main/kc.sh" -o kc.sh
-        curl -fsSL "https://github.com/nh4ttruong/kubekit/raw/main/kn.sh" -o kn.sh
+        curl -fsSL "https://github.com/nh4ttruong/kubekit/raw/main/bin/kc.sh" -o kc.sh
+        curl -fsSL "https://github.com/nh4ttruong/kubekit/raw/main/bin/kn.sh" -o kn.sh
         chmod +x kc.sh kn.sh
         $SUDO mv kc.sh /usr/local/bin/kc
         $SUDO mv kn.sh /usr/local/bin/kn
@@ -413,8 +413,9 @@ install_kc_kn() {
 }
 
 enable_kc_kn_autocompletion() {
-    local shell_path shell_rc shell_type script_dir target_home
+    local shell_path shell_rc shell_type script_dir completion_dir target_home
     script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
+    completion_dir="$( cd "${script_dir}/../completion" > /dev/null 2>&1 && pwd )"
     shell_path=$(resolve_target_shell)
     target_home=$(resolve_target_home)
 
@@ -427,9 +428,9 @@ enable_kc_kn_autocompletion() {
 
     if [ "$shell_type" = "bash" ]; then
         info "Configuring kc & kn autocompletion for bash..."
-        if [ -f "${script_dir}/completion/_bash_kn" ] && [ -f "${script_dir}/completion/_bash_kc" ]; then
-            $SUDO cp -f "${script_dir}/completion/_bash_kn" /etc/bash_completion.d/_kn
-            $SUDO cp -f "${script_dir}/completion/_bash_kc" /etc/bash_completion.d/_kc
+        if [ -n "$completion_dir" ] && [ -f "${completion_dir}/_bash_kn" ] && [ -f "${completion_dir}/_bash_kc" ]; then
+            $SUDO cp -f "${completion_dir}/_bash_kn" /etc/bash_completion.d/_kn
+            $SUDO cp -f "${completion_dir}/_bash_kc" /etc/bash_completion.d/_kc
         else
             $SUDO curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/completion/_bash_kn -o /etc/bash_completion.d/_kn
             $SUDO curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/completion/_bash_kc -o /etc/bash_completion.d/_kc
@@ -441,9 +442,9 @@ enable_kc_kn_autocompletion() {
         info "Configuring kc & kn autocompletion for zsh..."
         $SUDO mkdir -p /usr/local/share/zsh/site-functions
 
-        if [ -f "${script_dir}/completion/_zsh_kn" ] && [ -f "${script_dir}/completion/_zsh_kc" ]; then
-            $SUDO cp -f "${script_dir}/completion/_zsh_kn" /usr/local/share/zsh/site-functions/_kn
-            $SUDO cp -f "${script_dir}/completion/_zsh_kc" /usr/local/share/zsh/site-functions/_kc
+        if [ -n "$completion_dir" ] && [ -f "${completion_dir}/_zsh_kn" ] && [ -f "${completion_dir}/_zsh_kc" ]; then
+            $SUDO cp -f "${completion_dir}/_zsh_kn" /usr/local/share/zsh/site-functions/_kn
+            $SUDO cp -f "${completion_dir}/_zsh_kc" /usr/local/share/zsh/site-functions/_kc
         else
             $SUDO curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/completion/_zsh_kn -o /usr/local/share/zsh/site-functions/_kn
             $SUDO curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/completion/_zsh_kc -o /usr/local/share/zsh/site-functions/_kc
@@ -524,7 +525,7 @@ print_tools_summary() {
 
 usage() {
     cat <<'USAGE'
-Usage: ./install.sh [options]
+Usage: ./bin/install.sh [options]
 
 Options:
   -a, --alias      Install aliases (default behavior; flag retained for compatibility)
