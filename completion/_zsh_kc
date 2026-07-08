@@ -1,17 +1,16 @@
 #compdef kc
 
 _kc() {
-    local -a options commands
-    options=(
-        "-l:List all available contexts"
-        "-h:Show help message"
-    )
-    commands=($(kubectl config get-contexts | sed 1d | awk '{print $2}'))
+    local -a commands
+    commands=($(kubectl config get-contexts -o name))
 
     _arguments \
+        '(-l --list)'{-l,--list}'[List all available contexts]' \
+        '(-h --help)'{-h,--help}'[Show help message]' \
+        '(-m --merge)'{-m,--merge}'[Merge kubeconfig into ~/.kube/config]:kubeconfig:_files' \
+        '--set-current[Set current context to merged kubeconfig current context]' \
         ':context:__kc_commands' \
-        "$@" \
-        "${options[@]}"
+        "$@"
 }
 
 __kc_commands() {

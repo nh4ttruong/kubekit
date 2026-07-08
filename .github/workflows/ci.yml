@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Shell and feature tests
+    runs-on: ubuntu-latest
+    env:
+      KUBECTL_VERSION: v1.33.9
+      TERM: xterm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install kubectl
+        run: |
+          curl -fsSLo kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          sudo mv kubectl /usr/local/bin/kubectl
+          kubectl version --client=true
+
+      - name: Install shell dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
+
+      - name: Bash syntax check
+        run: |
+          for file in bin/install.sh bin/kc.sh bin/kn.sh completion/_bash_kc completion/_bash_kn tests/kubekit_smoke.sh; do
+            bash -n "$file"
+          done
+
+      - name: Zsh completion syntax check
+        run: |
+          for file in completion/_zsh_kc completion/_zsh_kn; do
+            zsh -n "$file"
+          done
+
+      - name: Run KubeKit smoke tests
+        run: |
+          tests/kubekit_smoke.sh

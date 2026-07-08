@@ -16,6 +16,8 @@ Once installed, you can use KubeKit to enhance your Kubernetes workflow:
 - Use `kc` to manage Kubernetes contexts:
   - `kc`: List available contexts
   - `kc <context-name>`: Switch to the specified context
+  - `kc --merge <kubeconfig>`: Merge clusters, contexts, and users from another kubeconfig into `~/.kube/config`
+  - `kc --merge <kubeconfig> --set-current`: Merge and switch to the source kubeconfig's current context
 - Use `kn` to manage Kubernetes namespaces:
   - `kn`: List available namespaces
   - `kn <namespace-name>`: Switch to the specified namespace
@@ -26,7 +28,7 @@ For more information on KubeKit usage, refer to run `kc -h` and `kn -h` for help
 
 Install everything (core CLI tools + aliases `k`, `kc`, `kn`) with auto-completion:
 ```bash
-curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash
+curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/bin/install.sh | bash
 ```
 
 > [!NOTE]
@@ -36,23 +38,23 @@ curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash
 ### Options
 - Install only core CLI tools (skip aliases `k`, `kc`, `kn`):
   ```bash
-  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --no-aliases
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/bin/install.sh | bash -s -- --no-aliases
   ```
 
 - Skip specific tools when needed:
   ```bash
-  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --no-kubectl
-  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --no-helm --no-kustomize
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/bin/install.sh | bash -s -- --no-kubectl
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/bin/install.sh | bash -s -- --no-helm --no-kustomize
   ```
 
 - Update version for specific tool:
   ```bash
-  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | bash -s -- --update <tool> # kubectl, helm, kustomize
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/bin/install.sh | bash -s -- --update <tool> # kubectl, helm, kustomize
   ```
 
 - Override shell detection when needed:
   ```bash
-  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/install.sh | KUBEKIT_SHELL=/bin/zsh bash
+  curl -fsSL https://github.com/nh4ttruong/kubekit/raw/main/bin/install.sh | KUBEKIT_SHELL=/bin/zsh bash
   ```
 
 ### Manual
@@ -60,7 +62,7 @@ Manual install from repository:
 ```bash
 git clone https://github.com/nh4ttruong/kubekit.git
 cd kubekit
-bash ./install.sh
+bash ./bin/install.sh
 ```
 
 > [!NOTE]  
@@ -74,6 +76,7 @@ bash ./install.sh
 - `helm`: Kubernetes package manager with shell auto-completion.
 - `kustomize`: Native Kubernetes configuration customization tool with shell auto-completion.
 - `kc`: Easily switch between cluster contexts with a shorter alias `kc`. Type `kc` instead of the full command to get all contexts with current highlighting context. 
+- `kc --merge`: Safely import a downloaded kubeconfig into `~/.kube/config`. KubeKit validates the source, rejects duplicate clusters/contexts/users by default, creates a timestamped backup, and preserves your current context unless `--set-current` is provided.
 - `kn`: Need to get all namespaces or switch between cluster namespaces? No problem! `kn` is your fast lane.
 
 ## References
