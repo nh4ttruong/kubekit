@@ -3,11 +3,18 @@ _kc() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    opts="-l --list -h --help -m --merge --set-current $(kubectl config get-contexts -o name)"
+    opts="-l --list -h --help -m --merge -e --edit -n --name --set-current $(kubectl config get-contexts -o name)"
 
     case "${prev}" in
         -m|--merge)
             COMPREPLY=( $(compgen -f -- "${cur}") )
+            return 0
+            ;;
+        -e|--edit)
+            COMPREPLY=( $(compgen -W "$(kubectl config get-contexts -o name)" -- "${cur}") )
+            return 0
+            ;;
+        -n|--name)
             return 0
             ;;
         -l|--list)

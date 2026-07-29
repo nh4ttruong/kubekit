@@ -8,6 +8,8 @@ _kc() {
         '(-l --list)'{-l,--list}'[List all available contexts]' \
         '(-h --help)'{-h,--help}'[Show help message]' \
         '(-m --merge)'{-m,--merge}'[Merge kubeconfig into ~/.kube/config]:kubeconfig:_files' \
+        '(-e --edit)'{-e,--edit}'[Rename an existing context, cluster and user]:context:__kc_commands' \
+        '(-n --name)'{-n,--name}'[New name for the imported/edited cluster, context and user]:name:' \
         '--set-current[Set current context to merged kubeconfig current context]' \
         ':context:__kc_commands' \
         "$@"

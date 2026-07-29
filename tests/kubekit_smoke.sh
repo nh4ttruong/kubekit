@@ -214,6 +214,76 @@ test_kc_merge_set_current_and_invalid_source() {
     rm -rf "$tmp"
 }
 
+config_names() {
+    local kubeconfig="$1"
+    local section="$2"
+
+    kubectl config view --kubeconfig "$kubeconfig" --raw \
+        -o "jsonpath={range .${section}[*]}{.name}{\"\\n\"}{end}" | sort | tr '\n' ' '
+}
+
+test_kc_merge_with_name_renames_entries() {
+    local tmp home target source ugly rc
+
+    tmp="$(mktemp -d)"
+    home="${tmp}/home"
+    target="${home}/.kube/config"
+    source="${tmp}/source.yaml"
+    ugly="arn:aws:eks:ap-1:123:cluster/auto.generated"
+    mkdir -p "$home"
+    make_kubeconfig "$source" "$ugly" "$ugly" "$ugly"
+
+    HOME="$home" "$KC" --merge "$source" --name prod-sg --set-current >/dev/null
+    assert_eq "prod-sg " "$(config_names "$target" clusters)" "merge --name should rename the cluster"
+    assert_eq "prod-sg " "$(config_names "$target" contexts)" "merge --name should rename the context"
+    assert_eq "prod-sg " "$(config_names "$target" users)" "merge --name should rename the user"
+    assert_eq "prod-sg" "$(current_context "$target")" "merge --name --set-current should use the new name"
+
+    make_kubeconfig "$source" "second-cluster" "second-user" "second-context"
+    set +e
+    HOME="$home" "$KC" --merge "$source" --name multi >/dev/null 2>/tmp/kubekit-multi.err
+    rc="$?"
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        fail "merge --name should reject sources with multiple contexts"
+    fi
+    assert_contains "$(cat /tmp/kubekit-multi.err)" "exactly one context" "multi-context rename should explain the limit"
+    rm -f /tmp/kubekit-multi.err
+
+    rm -rf "$tmp"
+}
+
+test_kc_edit_renames_existing_context() {
+    local tmp home target rc
+
+    tmp="$(mktemp -d)"
+    home="${tmp}/home"
+    target="${home}/.kube/config"
+    mkdir -p "${home}/.kube"
+    make_kubeconfig "$target" "keep-cluster" "keep-user" "keep-context"
+    make_kubeconfig "$target" "ugly-cluster" "ugly-user" "ugly-context"
+    kubectl --kubeconfig "$target" config use-context ugly-context >/dev/null
+
+    HOME="$home" "$KC" --edit ugly-context --name nice >/dev/null
+    assert_eq "keep-cluster nice " "$(config_names "$target" clusters)" "edit should rename only the target cluster"
+    assert_eq "keep-context nice " "$(config_names "$target" contexts)" "edit should rename only the target context"
+    assert_eq "keep-user nice " "$(config_names "$target" users)" "edit should rename only the target user"
+    assert_eq "nice" "$(current_context "$target")" "edit should follow the renamed current context"
+    assert_eq "1" "$(backup_count "${home}/.kube")" "edit should create one backup"
+
+    set +e
+    HOME="$home" "$KC" --edit nice --name keep-context >/dev/null 2>/tmp/kubekit-edit.err
+    rc="$?"
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        fail "edit should reject a name that already exists"
+    fi
+    assert_contains "$(cat /tmp/kubekit-edit.err)" "already used" "edit collision should explain the conflict"
+    rm -f /tmp/kubekit-edit.err
+
+    rm -rf "$tmp"
+}
+
 test_kn_list_and_switch_with_mocked_namespaces() {
     local tmp home target mock_bin real_kubectl_quoted output namespace
 
@@ -275,6 +345,8 @@ main() {
     test_kc_merge_into_empty_home
     test_kc_merge_preserves_current_and_rejects_duplicates
     test_kc_merge_set_current_and_invalid_source
+    test_kc_merge_with_name_renames_entries
+    test_kc_edit_renames_existing_context
     test_kn_list_and_switch_with_mocked_namespaces
 
     echo "All KubeKit smoke tests passed."
