@@ -18,6 +18,8 @@ Once installed, you can use KubeKit to enhance your Kubernetes workflow:
   - `kc <context-name>`: Switch to the specified context
   - `kc --merge <kubeconfig>`: Merge clusters, contexts, and users from another kubeconfig into `~/.kube/config`
   - `kc --merge <kubeconfig> --set-current`: Merge and switch to the source kubeconfig's current context
+  - `kc --merge <kubeconfig> --name <name>`: Merge and rename the imported cluster, context and user to `<name>`
+  - `kc --edit <context> --name <name>`: Rename an existing context (with its cluster and user) in `~/.kube/config`
 - Use `kn` to manage Kubernetes namespaces:
   - `kn`: List available namespaces
   - `kn <namespace-name>`: Switch to the specified namespace
@@ -77,6 +79,7 @@ bash ./bin/install.sh
 - `kustomize`: Native Kubernetes configuration customization tool with shell auto-completion.
 - `kc`: Easily switch between cluster contexts with a shorter alias `kc`. Type `kc` instead of the full command to get all contexts with current highlighting context. 
 - `kc --merge`: Safely import a downloaded kubeconfig into `~/.kube/config`. KubeKit validates the source, rejects duplicate clusters/contexts/users by default, creates a timestamped backup, and preserves your current context unless `--set-current` is provided.
+- `kc --name`: Auto-generated kubeconfigs ship unreadable names like `arn:aws:eks:ap-southeast-1:123456789012:cluster/prod`. Pass `-n <name>` with `--merge` to import them under a short name, or `kc -e <context> -n <name>` to rename one you already have. The cluster, context and user are all renamed together, and a backup is taken first.
 - `kn`: Need to get all namespaces or switch between cluster namespaces? No problem! `kn` is your fast lane.
 
 ## References
